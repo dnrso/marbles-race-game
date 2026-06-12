@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "maps": [
+    {
+      "name": "기본 트랙",
+      "file": "default.json"
+    }
+  ]
+}
