@@ -74,6 +74,10 @@
       gap: 8px;
     }
 
+    .control.number-control {
+      grid-template-columns: auto 94px;
+    }
+
     .control label {
       color: #c8d3e4;
       font-size: 13px;
@@ -90,6 +94,22 @@
     input[type="range"] {
       accent-color: var(--accent);
       cursor: pointer;
+    }
+
+    .number-input {
+      width: 94px;
+      padding: 8px 9px;
+      color: var(--text);
+      border: 1px solid var(--line);
+      border-radius: 7px;
+      outline: none;
+      background: var(--panel-2);
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .number-input:focus {
+      border-color: var(--accent);
     }
 
     .actions {
@@ -353,7 +373,7 @@
 
     .results {
       display: grid;
-      grid-template-rows: auto auto minmax(0, 1fr);
+      grid-template-rows: auto auto auto minmax(0, 1fr);
     }
 
     .result-summary {
@@ -371,6 +391,13 @@
     .result-summary strong {
       color: var(--accent-2);
       font-variant-numeric: tabular-nums;
+    }
+
+    #copyResultsButton {
+      margin-bottom: 10px;
+      padding: 9px;
+      color: var(--accent);
+      font-weight: 800;
     }
 
     #resultList {
@@ -429,10 +456,14 @@
         <span>Matter.js obstacle lottery</span>
       </div>
 
-      <div class="control">
+      <div class="control number-control">
         <label for="marbleCount">구슬 수</label>
-        <input id="marbleCount" type="range" min="10" max="1000" step="10" value="100">
-        <output id="marbleCountValue" class="value">100개</output>
+        <input id="marbleCount" class="number-input" type="number" min="10" max="1000" step="1" value="100">
+      </div>
+
+      <div class="control number-control">
+        <label for="finishLimit">완주 수</label>
+        <input id="finishLimit" class="number-input" type="number" min="1" max="100" step="1" value="10">
       </div>
 
       <div class="control">
@@ -533,8 +564,9 @@
         <h2>완주 순위</h2>
         <div class="result-summary">
           <span>완주</span>
-          <strong id="finishCount">0 / 100</strong>
+          <strong id="finishCount">0 / 10</strong>
         </div>
+        <button id="copyResultsButton" type="button" disabled>완주 번호 복사</button>
         <ol id="resultList">
           <li class="empty-results">레이스를 시작하면<br>결승선 통과 순서가 기록됩니다.</li>
         </ol>

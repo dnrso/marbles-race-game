@@ -4,6 +4,7 @@
   let state = "idle";
   let elapsedMs = 0;
   let totalCount = 0;
+  let finishLimit = 0;
   const results = [];
   const listeners = new Set();
 
@@ -11,11 +12,12 @@
     for (const listener of listeners) listener(event, payload);
   }
 
-  function prepare(count) {
+  function prepare(count, requestedFinishLimit) {
     MarbleManager.create(count);
     results.length = 0;
     elapsedMs = 0;
     totalCount = count;
+    finishLimit = Math.max(1, Math.min(count, Number(requestedFinishLimit) || count));
     state = "idle";
     PinballPhysics.resetClock();
     emit("prepared", snapshot());
@@ -46,7 +48,7 @@
     MarbleManager.removeFromWorld(marble);
     emit("finish", result);
 
-    if (results.length === totalCount) {
+    if (results.length >= finishLimit) {
       state = "finished";
       emit("completed", snapshot());
     }
@@ -71,6 +73,7 @@
 
       if (body.position.y >= PinballPhysics.FINISH_Y) {
         finishMarble(marble);
+        if (state !== "running") break;
       }
       body.plugin.previousY = body.position.y;
     }
@@ -86,6 +89,7 @@
       state,
       elapsedMs,
       totalCount,
+      finishLimit,
       finishedCount: results.length,
       results: [...results]
     };

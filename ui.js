@@ -4,7 +4,7 @@
   const { Query } = Matter;
   const canvas = GameRenderer.canvas;
   const marbleCount = document.getElementById("marbleCount");
-  const marbleCountValue = document.getElementById("marbleCountValue");
+  const finishLimit = document.getElementById("finishLimit");
   const speedControl = document.getElementById("speedControl");
   const speedValue = document.getElementById("speedValue");
   const gravityControl = document.getElementById("gravityControl");
@@ -29,6 +29,7 @@
   const trackPositionValue = document.getElementById("trackPositionValue");
   const resultList = document.getElementById("resultList");
   const finishCount = document.getElementById("finishCount");
+  const copyResultsButton = document.getElementById("copyResultsButton");
   const status = document.getElementById("status");
   const statusText = document.getElementById("statusText");
   const obstacleTools = [...document.querySelectorAll(".obstacle-tool")];
@@ -36,9 +37,20 @@
   let editMode = null;
   let dragOffset = { x: 0, y: 0 };
   let draggedToolType = null;
+  let raceInputTimer = 0;
 
   function countValue() {
-    return Number(marbleCount.value);
+    return Math.max(10, Math.min(1000, Math.round(Number(marbleCount.value) || 100)));
+  }
+
+  function finishLimitValue() {
+    return Math.max(1, Math.min(countValue(), Math.round(Number(finishLimit.value) || 1)));
+  }
+
+  function normalizeRaceInputs() {
+    marbleCount.value = String(countValue());
+    finishLimit.max = String(countValue());
+    finishLimit.value = String(finishLimitValue());
   }
 
   function speedValueNumber() {
@@ -85,6 +97,8 @@
 
   function clearResults() {
     resultList.innerHTML = '<li class="empty-results">레이스를 시작하면<br>결승선 통과 순서가 기록됩니다.</li>';
+    copyResultsButton.disabled = true;
+    copyResultsButton.textContent = "완주 번호 복사";
   }
 
   function setMapStatus(message, isError = false) {
@@ -152,7 +166,7 @@
 
   function updateSummary() {
     const snapshot = RaceController.snapshot();
-    finishCount.textContent = `${snapshot.finishedCount} / ${snapshot.totalCount}`;
+    finishCount.textContent = `${snapshot.finishedCount} / ${snapshot.finishLimit}`;
   }
 
   function appendResult(result) {
@@ -172,7 +186,8 @@
   }
 
   function prepareRace() {
-    RaceController.prepare(countValue());
+    normalizeRaceInputs();
+    RaceController.prepare(countValue(), finishLimitValue());
     GameRenderer.setCameraY(0);
     selectObstacle(null);
     clearResults();
@@ -180,17 +195,28 @@
     startButton.disabled = false;
     stopButton.disabled = true;
     marbleCount.disabled = false;
+    finishLimit.disabled = false;
     setEditorEnabled(true);
     setStatus("트랙을 편집하고 시작하세요");
     syncTrackSlider();
   }
 
   function startRace() {
+    clearTimeout(raceInputTimer);
+    normalizeRaceInputs();
+    const snapshot = RaceController.snapshot();
+    if (
+      snapshot.totalCount !== countValue() ||
+      snapshot.finishLimit !== finishLimitValue()
+    ) {
+      prepareRace();
+    }
     selectObstacle(null);
     RaceController.start();
     startButton.disabled = true;
     stopButton.disabled = false;
     marbleCount.disabled = true;
+    finishLimit.disabled = true;
     setEditorEnabled(false);
     setStatus(`${countValue()}개 구슬이 경주 중입니다`, "running");
   }
@@ -281,9 +307,26 @@
     selectObstacle(null);
   }
 
-  marbleCount.addEventListener("input", () => {
-    marbleCountValue.textContent = `${countValue()}개`;
+  function applyRaceInputs() {
+    clearTimeout(raceInputTimer);
+    normalizeRaceInputs();
     prepareRace();
+  }
+
+  function scheduleRaceInputs() {
+    clearTimeout(raceInputTimer);
+    raceInputTimer = setTimeout(applyRaceInputs, 250);
+  }
+
+  marbleCount.addEventListener("input", scheduleRaceInputs);
+  finishLimit.addEventListener("input", scheduleRaceInputs);
+  marbleCount.addEventListener("change", applyRaceInputs);
+  finishLimit.addEventListener("change", applyRaceInputs);
+
+  [marbleCount, finishLimit].forEach((input) => {
+    input.addEventListener("keydown", (event) => {
+      if (event.key === "Enter") applyRaceInputs();
+    });
   });
 
   speedControl.addEventListener("input", () => {
@@ -299,6 +342,27 @@
   stopButton.addEventListener("click", stopRace);
   resetButton.addEventListener("click", prepareRace);
   deleteButton.addEventListener("click", deleteSelected);
+
+  copyResultsButton.addEventListener("click", async () => {
+    const numbers = RaceController.snapshot().results.map((result) => result.number).join(", ");
+    if (!numbers) return;
+    try {
+      await navigator.clipboard.writeText(numbers);
+    } catch (error) {
+      const textarea = document.createElement("textarea");
+      textarea.value = numbers;
+      textarea.style.position = "fixed";
+      textarea.style.opacity = "0";
+      document.body.appendChild(textarea);
+      textarea.select();
+      document.execCommand("copy");
+      textarea.remove();
+    }
+    copyResultsButton.textContent = "복사 완료";
+    setTimeout(() => {
+      copyResultsButton.textContent = "완주 번호 복사";
+    }, 1200);
+  });
 
   obstacleSize.addEventListener("input", () => {
     const obstacle = GameRenderer.selectedObstacle();
@@ -435,9 +499,13 @@
     if (event === "finish") {
       appendResult(payload);
       updateSummary();
+      copyResultsButton.disabled = false;
     } else if (event === "completed") {
       stopButton.disabled = true;
-      setStatus(`모든 구슬 완주 · 우승 구슬 ${payload.results[0].number}`, "finished");
+      setStatus(
+        `${payload.finishLimit}개 완주 · 1위 구슬 ${payload.results[0].number}`,
+        "finished"
+      );
     }
   });
 
@@ -451,6 +519,7 @@
     startButton.disabled = true;
     stopButton.disabled = true;
     marbleCount.disabled = true;
+    finishLimit.disabled = true;
     setEditorEnabled(false);
     setStatus("기본 트랙을 불러오는 중...");
     try {
@@ -460,6 +529,7 @@
       setMapStatus(`기본 트랙 불러오기 실패: ${error.message}`, true);
       startButton.disabled = true;
       marbleCount.disabled = false;
+      finishLimit.disabled = false;
       setEditorEnabled(true);
     }
     await loadMapManifest();
